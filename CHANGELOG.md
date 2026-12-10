@@ -1,5 +1,30 @@
 # Reactor — Changelog
 
+## December 10, 2026
+
+### Features
+
+**Set codes — added JP M7 (Aura Seeker)**
+- Its English counterpart is **Flowing Fists**, but that set's EN code hasn't been announced, so there's no `EN_SETS` entry yet — left as a TODO in the file.
+- The English name is deliberately **not** an alias on the Japanese entry. A separate English release isn't the same thing as PSA translating a Japanese set name onto a Japanese slab, which is what the aliases below are.
+
+### Fixes
+
+**Set codes — two PSA set names resolved to nothing**
+- Found by pulling the set name out of every PSA label in the catalog and checking whether it resolved by name alone. Two didn't, and were matching only by accident via the bare code prefix:
+  - **M3** — PSA prints `NULLIFYING ZERO`; we only had the romanized `nihil zero`.
+  - **SV6** — PSA prints `TRANSFORMATION MASK` (変幻の仮面); we only had the English localization `mask of change`.
+- Japanese entries keep the romanized Japanese name as `names[0]`, with PSA's rendering as an alias.
+
+**Set codes — `en` / `jp` suffixes were leaking into display names**
+- `30C` and `M6a` led with `30th celebration en` / `30th celebration jp`. The two arrays are already keyed by language, so the suffix was never needed for matching — but `names[0]` seeds straight into `set_codes.set_name`, so it would have shown in the UI as "30th celebration en". Suffixes moved to aliases.
+
+### Known gap
+
+**New set codes don't reach already-seeded users**
+- `seedIfNeeded` only runs for a user with **zero** rows. That's deliberate — it's what stops a deliberately deleted set (e.g. bogus JP BW10) from being silently restored — but it means codes added to the static arrays never reach existing users. M6, M6a and M7 are in the arrays and absent from `set_codes` for all 7 users.
+- Backfilled by a one-off script with an explicit allowlist, which refuses any code already present for any user, so it can't resurrect a delete.
+
 ## November 17, 2026
 
 ### Features
