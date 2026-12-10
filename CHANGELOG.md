@@ -19,6 +19,14 @@
 **Set codes — `en` / `jp` suffixes were leaking into display names**
 - `30C` and `M6a` led with `30th celebration en` / `30th celebration jp`. The two arrays are already keyed by language, so the suffix was never needed for matching — but `names[0]` seeds straight into `set_codes.set_name`, so it would have shown in the UI as "30th celebration en". Suffixes moved to aliases.
 
+**Card shows — multi-day date ranges lost a day east of UTC**
+- Reported from Japan: a 2-day show starting 01/09/2027 showed an end date of 01/09/2027. `computeEndDate` parsed the start at **local** midnight and then serialized with `toISOString()`, which converts to UTC — from JST (UTC+9) that lands at 15:00 the previous day, so the date truncated back one. A 2-day show always collapsed to a single date and a 3-day show showed two. Date arithmetic is now entirely in UTC (`T00:00:00Z` + `setUTCDate`), which also fixes month and leap-year rollovers that were landing a day early.
+- US-based users never saw this: zones behind UTC round the other way. It reproduces for every user ahead of UTC, on every multi-day show.
+
+**Card shows — "today" was the UTC day, computed once at page load**
+- `isCurrent` / `isUpcoming` compared plain calendar dates against `new Date().toISOString()`, which is the UTC day. Between midnight and 09:00 JST that's *yesterday*, so a show happening today sorted under Upcoming. It was also a module-level `const`, so a tab left open overnight never rolled over to the new day.
+- Replaced with a `todayLocal()` built from the viewer's local year/month/day and called per render.
+
 ### Known gap
 
 **New set codes don't reach already-seeded users**

@@ -32,14 +32,21 @@ function fmtDateRange(show: CardShow) {
   return fmtDate(show.show_date);
 }
 
-const today = new Date().toISOString().split('T')[0];
+// Show dates are plain calendar dates (no time, no zone), so "today" has to be
+// the viewer's local calendar day. toISOString() would give the UTC day, which
+// is yesterday for anyone east of UTC during their morning.
+function todayLocal(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
 
 function isCurrent(show: CardShow) {
+  const today = todayLocal();
   return show.show_date <= today && (show.end_date ? show.end_date >= today : show.show_date === today);
 }
 
 function isUpcoming(show: CardShow) {
-  return show.show_date > today;
+  return show.show_date > todayLocal();
 }
 
 // ── Form ──────────────────────────────────────────────────────────────────────
@@ -61,8 +68,10 @@ const stepperBtn = 'w-7 h-full flex items-center justify-center text-zinc-400 ho
 
 function computeEndDate(startDate: string, days: number): string {
   if (!startDate || days <= 1) return '';
-  const d = new Date(startDate + 'T00:00:00');
-  d.setDate(d.getDate() + days - 1);
+  // All UTC: parsing at local midnight and serialising with toISOString() shifts
+  // the result back a day for any zone ahead of UTC (JST start + 2 days => start).
+  const d = new Date(startDate + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + days - 1);
   return d.toISOString().split('T')[0];
 }
 
