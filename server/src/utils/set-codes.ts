@@ -166,8 +166,12 @@ export const EN_SETS: SetEntry[] = [
   { code: 'ASC',    names: ['ascended heroes'] },
   { code: 'CRI',    names: ['chaos rising'] },
   { code: 'PBL',    names: ['pitch black'] },
-  { code: '30C',    names: ['30th celebration en', '30th celebration'] },
+  { code: '30C',    names: ['30th celebration', '30th celebration en'] },
   { code: 'DLR',    names: ['delta reign'] },
+  // TODO: Flowing Fists — the English counterpart to JP M7 (Aura Seeker).
+  // Waiting on its EN set code; add as { code: '<EN code>', names: ['flowing fists'] }.
+  // Deliberately not an alias on JP M7: a separate English release isn't the
+  // same thing as PSA translating a Japanese set name on a Japanese slab.
   // Promos
   { code: 'SV-P',    names: ['scarlet & violet promo', 'scarlet & violet promos', 'sv promo', 'sv promos', 'sv black star promo', 'sv black star promos'] },
   { code: 'SWSH-P',  names: ['sword & shield promo', 'sword & shield promos', 'swsh promo', 'swsh promos', 'swsh black star promo', 'swsh black star promos', 'sword shield promo'] },
@@ -375,7 +379,7 @@ export const JP_SETS: SetEntry[] = [
   { code: 'SV4a', names: ['shiny treasure ex', 'sv4a'] },
   { code: 'SV5K', names: ['wild force', 'sv5k'] },
   { code: 'SV5M', names: ['cyber judge', 'sv5m'] },
-  { code: 'SV6',  names: ['mask of change', 'sv6'] },
+  { code: 'SV6',  names: ['transformation mask', 'mask of change', 'sv6'] },
   { code: 'SV6a', names: ['night wanderer', 'sv6a'] },
   { code: 'SV7',  names: ['stellar miracle', 'sv7'] },
   { code: 'SV7a', names: ['paradise dragona', 'sv7a'] },
@@ -391,11 +395,12 @@ export const JP_SETS: SetEntry[] = [
   // Mega Starter Decks
   { code: 'Mbg',   names: ['mega starter set mega gengar', 'mega gengar ex starter', 'mbg'] },
   // New 2025-2026 JP sets
-  { code: 'M3',    names: ['nihil zero'] },
+  { code: 'M3',    names: ['nihil zero', 'nullifying zero'] },
   { code: 'M4',    names: ['ninja spinner'] },
   { code: 'M5',    names: ['abyss eye'] },
   { code: 'M6',    names: ['storm emeralda'] },
-  { code: 'M6a',   names: ['30th celebration jp', '30th celebration'] },
+  { code: 'M6a',   names: ['30th celebration', '30th celebration jp'] },
+  { code: 'M7',    names: ['aura seeker'] },
   // 25th Anniversary — a separate bucket from S8a (the official Celebrations
   // set). Registered so canonicalizeSetCode preserves the lowercase 'th',
   // which is the dominant form already in the catalog.
