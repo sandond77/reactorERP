@@ -92,6 +92,22 @@ export function AddSlabForm({ onSuccess }: AddSlabFormProps) {
   const watchedNumber = watch('card_number_override') ?? '';
   const watchedLang   = watch('language') ?? 'EN';
 
+  // Mirrors AddCardForm: nothing invalidated catalogMatch when the identity
+  // fields changed, so editing the card # after picking a part left the slab
+  // linked to the old catalog row while the chip still showed its SKU.
+  // Card name is excluded on purpose — it holds the full PSA label and is
+  // supposed to differ from the catalog's short name.
+  const matchSnapRef = useRef<{ num: string; lang: string } | null>(null);
+  useEffect(() => {
+    const snap = matchSnapRef.current;
+    if (!snap || !catalogId) return;
+    if (normalizeCardNumber(watchedNumber) !== snap.num || watchedLang !== snap.lang) {
+      setCatalogMatch(null);
+      setCatalogId(null);
+      matchSnapRef.current = null;
+    }
+  }, [watchedNumber, watchedLang, catalogId]);
+
   const handleImageSelect = (file: File) => {
     setImageFile(file);
     setImagePreview(URL.createObjectURL(file));
@@ -169,6 +185,12 @@ export function AddSlabForm({ onSuccess }: AddSlabFormProps) {
           };
           setCatalogMatch(m);
           setCatalogId(m.id);
+          // Snapshot what auto-fill applied, so a later manual edit to the
+          // card # still invalidates this match.
+          matchSnapRef.current = {
+            num: normalizeCardNumber(s.card_number ?? ''),
+            lang: m.language,
+          };
         }
       }
       if (pg) {
@@ -368,8 +390,12 @@ export function AddSlabForm({ onSuccess }: AddSlabFormProps) {
           if (!watchedSet && m.set_name) setValue('set_name_override', m.set_name);
           if (!watchedNumber && m.card_number) setValue('card_number_override', m.card_number);
           if (m.language) setValue('language', m.language === 'JP' ? 'JP' : 'EN');
+          matchSnapRef.current = {
+            num: normalizeCardNumber(watchedNumber || m.card_number || ''),
+            lang: m.language === 'JP' ? 'JP' : 'EN',
+          };
         }}
-        onClear={() => { setCatalogMatch(null); setCatalogId(null); }}
+        onClear={() => { setCatalogMatch(null); setCatalogId(null); matchSnapRef.current = null; }}
       />
 
       <div className="grid grid-cols-2 gap-3">

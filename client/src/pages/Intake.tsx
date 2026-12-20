@@ -8,7 +8,7 @@ import { SetCombobox } from '../components/catalog/SetCombobox';
 import { useMergedSets } from '../components/catalog/use-merged-sets';
 import { Button } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
-import { formatCurrency, formatDate, parseDollars, toCents } from '../lib/utils';
+import { formatCurrency, formatDate, parseDollars, toCents, normalizeCardNumber } from '../lib/utils';
 import { ColHeader, useColWidths, colMinWidth } from '../components/ui/TableHeader';
 import { loadFilters, saveFilters } from '../lib/filter-store';
 import toast from 'react-hot-toast';
@@ -78,6 +78,19 @@ function PurchaseForm({
     } : null
   );
   const [catalogId, setCatalogId] = useState<string | null>(initial?.catalog_id ?? null);
+  // See AddCardForm: a picked catalog row was never invalidated when the
+  // identity fields changed afterwards, so the purchase could carry the old
+  // catalog_id while the UI showed its SKU. Card name is excluded on purpose.
+  const matchSnapRef = useRef<{ num: string; lang: string } | null>(null);
+  useEffect(() => {
+    const snap = matchSnapRef.current;
+    if (!snap || !catalogId) return;
+    if (normalizeCardNumber(form.card_number) !== snap.num || form.language !== snap.lang) {
+      setCatalogMatch(null);
+      setCatalogId(null);
+      matchSnapRef.current = null;
+    }
+  }, [form.card_number, form.language, catalogId]);
   // Local-only preview of the picked file. The image is parsed for its
   // contents and discarded — receipt images are no longer stored.
   const [receiptPreview, setReceiptPreview] = useState<string | null>(null);
@@ -742,8 +755,12 @@ function PurchaseForm({
                 language:    m.language    || prev.language,
               }));
               setErrors({});
+              matchSnapRef.current = {
+                num: normalizeCardNumber(m.card_number || form.card_number || ''),
+                lang: m.language || form.language,
+              };
             }}
-            onClear={() => { setCatalogMatch(null); setCatalogId(null); }}
+            onClear={() => { setCatalogMatch(null); setCatalogId(null); matchSnapRef.current = null; }}
           />
 
           <div>

@@ -1,5 +1,36 @@
 # Reactor — Changelog
 
+## December 20, 2026
+
+### Fixes
+
+**Part # generator could produce a set-less or empty part number**
+- Reported as "the generator worked but it didn't save the part number." `autoSku` assembled the SKU with `.filter(Boolean)`, so an empty set code wasn't an error — it was silently dropped. Typing a card number without picking a set code produced `PKMN-EN-524-1ED`, which *looks* valid but has no set segment. With the card also unnumbered it returned `''`, which saved as a **NULL** sku and left the Part # blank everywhere downstream.
+- A set code is now mandatory: the generator returns nothing without one, the Part # field explains why, and both the **Add Part** button and `handleSubmit` block the save. The `+ Add new game` handler was hand-rolling its own SKU with the same `.filter(Boolean)` and bypassing the guard entirely — it now routes through `autoSku`.
+- Found in prod: 26 catalog rows with no set code or a NULL sku, 24 of them from one user. Those rows are untouched by this change; cleanup is a separate pass.
+
+**Set Name and Set Code were only half-linked**
+- Picking from either dropdown filled both fields. *Typing* filled only the field being typed into, so entering a known set name by hand left the code empty and the part # blank, with nothing on screen indicating anything was missing. This is the mechanism behind the Pokémon-side codeless rows.
+- Typing either field now resolves its counterpart against the same option list the dropdown uses, case-insensitively. Only the *other* field is written, so the caret and the user's own casing survive. The Set Name path now recomputes the SKU, which it never did.
+- Resolution requires a **unique** match. "Base Set" (EN) maps to two codes; silently picking the first would mislink the part, so an ambiguous name fills nothing and the required-field block stops the save until it's disambiguated.
+
+**Nothing caught a set name and set code that referred to different sets**
+- Auto-linking only fires on an exact match, so a typo'd name beside a real code (`Obsidian Flame` + `SV3`) saved as a mismatched row.
+- The pair is now validated: a known code requires the name to be one of *its* names (primary or any alias); an unknown code paired with a name that uniquely belongs to another code is also flagged; two unknowns are allowed, since that's a genuinely new set. Conflicts render a red panel naming the real set with a one-click fix, and block the save.
+- `SetOption` gained a `names[]` array carrying the primary plus every alias — `useMergedSets` was keeping only `names[0]`, so validating against it would have rejected every legitimate alias. Checked against all 383 aliases across 234 set codes in prod: zero false positives.
+
+**A picked catalog row was never invalidated when the card's identity changed**
+- `catalogMatch` / `catalogId` were cleared only by the X button. Editing the card number after picking a part left the card linked to the **old** catalog row while the green chip still showed its SKU — displayed and saved silently diverged. Applies to Add Card, Add Slab and Intake; Grading already handled its own auto-fill case.
+- The identity is now snapshotted when a row is picked, and the match clears when the card number or language drifts from that snapshot. Card *name* is deliberately excluded: `card_name_override` is meant to differ from the catalog name (it holds full PSA labels), so comparing it would clear every legitimate match. The snapshot is also taken on the auto-fill path, or AI-matched parts would never invalidate.
+
+**SKU no longer disagrees with its own card_number**
+- The client built the SKU from raw input while the server normalized the column, producing rows like `PKMN-EN-30C-142/128` with `card_number = '142'`. The generator now runs `normalizeCardNumber` first, so a typed `142/128` yields `PKMN-EN-30C-142`.
+
+### Known gap
+
+**`card_catalog` is not audited**
+- `audit_log` has zero rows for it, ever, while `card_instances`, `sales`, `trades` and `raw_purchases` are all logged. Catalog creates and edits can't be reconstructed after the fact, which is why diagnosing the above took inference from instance-level records rather than a single query.
+
 ## December 10, 2026
 
 ### Features

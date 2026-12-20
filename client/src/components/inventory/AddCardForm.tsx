@@ -1,10 +1,11 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Sparkles, Loader2, ImagePlus, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { api } from '../../lib/api';
+import { normalizeCardNumber } from '../../lib/utils';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { Select } from '../ui/Select';
@@ -73,6 +74,27 @@ export function AddCardForm({ onSuccess }: AddCardFormProps) {
   const watchedSet    = watch('set_name_override') ?? '';
   const watchedNumber = watch('card_number_override') ?? '';
   const watchedLang   = watch('language') ?? 'EN';
+
+  // Identity snapshot taken when a catalog row is picked. Nothing else
+  // invalidated the match, so editing the card # afterwards left the card
+  // linked to the OLD part while the green chip still showed its SKU —
+  // displayed and saved silently diverged.
+  //
+  // Only card # and language are tracked. Card NAME is deliberately excluded:
+  // card_name_override is meant to differ from the catalog name (it holds full
+  // PSA labels), so comparing it would clear every legitimate match. Comparing
+  // against the snapshot rather than against the catalog row is what makes an
+  // already-typed name survive selection.
+  const matchSnapRef = useRef<{ num: string; lang: string } | null>(null);
+  useEffect(() => {
+    const snap = matchSnapRef.current;
+    if (!snap || !catalogId) return;
+    if (normalizeCardNumber(watchedNumber) !== snap.num || watchedLang !== snap.lang) {
+      setCatalogMatch(null);
+      setCatalogId(null);
+      matchSnapRef.current = null;
+    }
+  }, [watchedNumber, watchedLang, catalogId]);
   const isBulk = purchaseType === 'bulk';
   const costPerCard = isBulk && quantity > 1 && purchaseCost > 0
     ? (purchaseCost / quantity).toFixed(2)
@@ -124,9 +146,17 @@ export function AddCardForm({ onSuccess }: AddCardFormProps) {
             card_number: s.card_number ?? null,
             language: s.language === 'JP' ? 'JP' : 'EN',
           });
+          // Auto-fill just wrote the identity fields, so snapshot the values
+          // it applied — otherwise the invalidation effect would compare
+          // against a null snapshot and never fire for AI-filled matches.
+          matchSnapRef.current = {
+            num: normalizeCardNumber(s.card_number ?? ''),
+            lang: s.language === 'JP' ? 'JP' : 'EN',
+          };
         } else {
           setCatalogId(null);
           setCatalogMatch(null);
+          matchSnapRef.current = null;
         }
         toast.success('Auto-filled from card database');
       } else {
@@ -261,8 +291,12 @@ export function AddCardForm({ onSuccess }: AddCardFormProps) {
           if (!watchedSet && m.set_name) setValue('set_name_override', m.set_name);
           if (!watchedNumber && m.card_number) setValue('card_number_override', m.card_number);
           if (m.language) setValue('language', m.language === 'JP' ? 'JP' : 'EN');
+          matchSnapRef.current = {
+            num: normalizeCardNumber(watchedNumber || m.card_number || ''),
+            lang: m.language === 'JP' ? 'JP' : 'EN',
+          };
         }}
-        onClear={() => { setCatalogMatch(null); setCatalogId(null); }}
+        onClear={() => { setCatalogMatch(null); setCatalogId(null); matchSnapRef.current = null; }}
       />
 
       <div className="grid grid-cols-2 gap-3">
