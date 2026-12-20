@@ -2384,12 +2384,42 @@ function RecordSaleModal({ onClose }: { onClose: () => void }) {
             // across lines is corrected.
             const totalStickerCents = bulkCart.reduce(
               (s, c) => s + Math.round(parseDollars(c.sticker_price_input) * 100) * (c.quantity || 1), 0);
-            const applyMultiplier = (multiplier: number) => setBulkCart(prev => prev.map(c => ({
-              ...c,
-              final_price_input: c.sticker_price_input
-                ? (parseDollars(c.sticker_price_input) * (c.quantity || 1) * multiplier).toFixed(2)
-                : c.final_price_input,
-            })));
+            // Allocate in whole cents against a single target rather than
+            // rounding each line on its own. Independent .toFixed(2) calls
+            // each drift up to half a cent, so a typed $15.00 could record as
+            // $15.01 — the eBay paths already avoid this by flooring every
+            // share and parking the leftover on the first row, and the
+            // card-show path now does the same. Only lines with a sticker
+            // participate: the others keep whatever the user typed and are
+            // excluded from both the basis and the target.
+            const applyMultiplier = (multiplier: number) => setBulkCart(prev => {
+              const weights = prev.map(c => c.sticker_price_input
+                ? Math.round(parseDollars(c.sticker_price_input) * 100) * (c.quantity || 1)
+                : 0);
+              const basis = weights.reduce((s, w) => s + w, 0);
+              if (basis <= 0) return prev;
+              const targetCents = Math.round(basis * multiplier);
+              const shares = weights.map(w => w > 0 ? Math.floor((w * targetCents) / basis) : 0);
+              // Flooring costs each line up to a cent, so the leftover scales
+              // with cart size. The eBay paths lump it onto the first row,
+              // which is fine for a handful of certs but would put ~50c on one
+              // line of an 85-card show cart. Handing out one cent at a time,
+              // largest fractional remainder first, caps any line's distortion
+              // at a single cent.
+              let leftover = targetCents - shares.reduce((s, v) => s + v, 0);
+              if (leftover > 0) {
+                const order = weights
+                  .map((w, i) => ({ i, frac: w > 0 ? (w * targetCents) % basis : -1 }))
+                  .filter(x => x.frac >= 0)
+                  .sort((a, b) => b.frac - a.frac);
+                for (let k = 0; leftover > 0 && k < order.length; k++, leftover--) {
+                  shares[order[k].i] += 1;
+                }
+              }
+              return prev.map((c, i) => weights[i] > 0
+                ? { ...c, final_price_input: (shares[i] / 100).toFixed(2) }
+                : c);
+            });
             return (
               <div className="flex items-end gap-3 flex-wrap">
                 <div className="w-36">

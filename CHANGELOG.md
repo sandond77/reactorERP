@@ -10,6 +10,11 @@
 - Both the basis and each line's final now carry quantity.
 - **No recorded sale was affected.** The multiplier only rewrites a line total when a sticker price is set, and 24 of 25 multi-quantity card-show sale lines in prod have no sticker — those totals were typed by hand, so the buggy path never ran. The fix is preventive.
 
+**Bulk sale totals could be a cent off what was typed**
+- Each line ran its own `.toFixed(2)`, so the per-line roundings didn't have to add back up: a typed **$15.00** recorded as **$15.01**, and three equal lines splitting $10 recorded $9.99. Pre-existing, but more visible now that every line carries quantity weight.
+- Shares are now allocated in whole cents against a single target, so the lines always sum to the typed total exactly.
+- The leftover is spread one cent at a time, largest fractional remainder first, rather than lumped onto the first row the way the eBay paths do. Flooring costs each line up to a cent, so on an 85-card show cart the lump approach would pile ~50¢ onto one line; spreading caps any line's distortion below a single cent. Verified on carts of 3, 7 and 85 lines: exact totals, worst-case distortion 0.67¢.
+
 **Bulk sale counted lines instead of cards**
 - A 6-card lot plus a single card read as "2 cards". The Review footer now sums quantity (7). Display only — the line-count variable still drives the eBay even-split math and is unchanged.
 - The **Confirm** step had the same bug in its own code: `Sale Summary → Cards` showed the line count, and the line list printed only a total with no indication a row covered more than one card, so a 2-card lot was indistinguishable from a single card on the last screen before the sale is written. Cards now sums quantity, and rows carry the `×N` chip and per-card figure that Review already had.
