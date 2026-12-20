@@ -10,8 +10,10 @@
 - Both the basis and each line's final now carry quantity.
 - **No recorded sale was affected.** The multiplier only rewrites a line total when a sticker price is set, and 24 of 25 multi-quantity card-show sale lines in prod have no sticker — those totals were typed by hand, so the buggy path never ran. The fix is preventive.
 
-**Bulk sale footer counted lines instead of cards**
-- A 6-card lot plus a single card read as "2 cards". The footer now sums quantity (7). Display only — the line-count variable still drives the eBay even-split math and is unchanged.
+**Bulk sale counted lines instead of cards**
+- A 6-card lot plus a single card read as "2 cards". The Review footer now sums quantity (7). Display only — the line-count variable still drives the eBay even-split math and is unchanged.
+- The **Confirm** step had the same bug in its own code: `Sale Summary → Cards` showed the line count, and the line list printed only a total with no indication a row covered more than one card, so a 2-card lot was indistinguishable from a single card on the last screen before the sale is written. Cards now sums quantity, and rows carry the `×N` chip and per-card figure that Review already had.
+- The confirm button showed the row count (`Record 3 Sales`), which is accurate — one `sales` row is written per cart line, and that's what Sales history lists — but read as a contradiction against the `Cards` figure above it. It now shows both (`Record 3 Sales · 4 cards`), with the card suffix appearing only when the two differ.
 
 **Part # generator could produce a set-less or empty part number**
 - Reported as "the generator worked but it didn't save the part number." `autoSku` assembled the SKU with `.filter(Boolean)`, so an empty set code wasn't an error — it was silently dropped. Typing a card number without picking a set code produced `PKMN-EN-524-1ED`, which *looks* valid but has no set segment. With the card also unnumbered it returned `''`, which saved as a **NULL** sku and left the Part # blank everywhere downstream.

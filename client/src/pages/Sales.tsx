@@ -2702,6 +2702,9 @@ function RecordSaleModal({ onClose }: { onClose: () => void }) {
     const isEbayCombined = platform === 'ebay' && bulkPricingMode === 'per_item';
     const isAnyEbay = platform === 'ebay';
     const n = bulkCart.length;
+    // Same split as bulk-review: n counts LINES and drives the eBay even-split
+    // math, while the summary is reporting physical cards.
+    const cardCount = bulkCart.reduce((s, c) => s + (c.quantity || 1), 0);
 
     // eBay set: split total evenly per card
     const totalStrikeCents = toCents(strikePrice);
@@ -2809,7 +2812,7 @@ function RecordSaleModal({ onClose }: { onClose: () => void }) {
           <p className="text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-3">Sale Summary</p>
           <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm">
             <span className="text-zinc-500">Cards</span>
-            <span className="text-zinc-200 font-medium">{bulkCart.length}</span>
+            <span className="text-zinc-200 font-medium">{cardCount}</span>
             <span className="text-zinc-500">{isEbaySet ? 'Total Strike' : isEbayCombined ? 'Total Listed' : 'Total'}</span>
             <span className="text-zinc-100 font-bold">${((isEbayCombined ? combinedTotalListed : total) / 100).toFixed(2)}</span>
             {isEbaySet && totalFeesCents > 0 && <>
@@ -2864,12 +2867,24 @@ function RecordSaleModal({ onClose }: { onClose: () => void }) {
                 : 'flex items-start justify-between'
             )}>
               <div className="min-w-0">
-                <p className="text-sm text-zinc-200 leading-snug">{item.card_name ?? '—'}</p>
+                <p className="text-sm text-zinc-200 leading-snug">
+                  {item.card_name ?? '—'}
+                  {/* Review shows the ×N chip and the per-card figure; Confirm
+                      showed only a line total, so a 2-card lot was
+                      indistinguishable from a single card on the last screen
+                      before the sale is written. */}
+                  {item.quantity > 1 && <span className="ml-1.5 text-[10px] text-amber-400/80 font-medium">×{item.quantity}</span>}
+                </p>
                 <p className="text-xs text-zinc-500 mt-0.5">
                   {item.card_type === 'raw'
                     ? `${item.grade_label ?? 'Raw'}${item.raw_purchase_label ? ` · ${item.raw_purchase_label}` : ''}`
                     : `${item.company ?? ''} ${item.grade_label ?? ''}${item.cert_number ? ` · #${item.cert_number}` : ''}`}
                 </p>
+                {item.quantity > 1 && item.final_price > 0 && (
+                  <p className="text-[10px] text-zinc-600 mt-0.5">
+                    total — ≈ ${(item.final_price / item.quantity / 100).toFixed(2)} per card
+                  </p>
+                )}
               </div>
               {isEbayCombined ? (
                 <>
@@ -2897,7 +2912,14 @@ function RecordSaleModal({ onClose }: { onClose: () => void }) {
           <Button type="button" variant="ghost" onClick={() => setStep('bulk-review')}>Back</Button>
           <Button type="button" disabled={submitting} onClick={handleBulkSubmit}>
             {submitting && <Loader2 size={14} className="animate-spin" />}
-            Confirm &amp; Record {bulkCart.length} Sales
+            {/* Both numbers are real and they differ whenever a line carries
+                qty > 1: one sales row is written per cart line (what Sales
+                history lists), covering cardCount physical cards. Showing only
+                the row count read as a contradiction against the "Cards" figure
+                directly above; showing only cards hid how many history lines
+                this produces. */}
+            Confirm &amp; Record {n} Sale{n !== 1 ? 's' : ''}
+            {cardCount !== n && <span className="font-normal opacity-80"> · {cardCount} cards</span>}
           </Button>
         </div>
       </div>
