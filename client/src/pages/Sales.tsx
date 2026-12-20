@@ -2221,6 +2221,11 @@ function RecordSaleModal({ onClose }: { onClose: () => void }) {
     const isEbaySet = platform === 'ebay' && bulkPricingMode === 'split';
     const isEbayCombined = platform === 'ebay' && bulkPricingMode === 'per_item';
     const n = bulkCart.length;
+    // n counts LINES and drives the eBay even-split math, so it must stay as
+    // is. The footer is counting physical cards, which for a raw bulk lot is
+    // the summed quantity — a 6-card Legacy lot plus a single Yveltal is
+    // 7 cards, not 2. Identical to n for slabs, which are always qty 1.
+    const cardCount = bulkCart.reduce((s, c) => s + (c.quantity || 1), 0);
 
     // For eBay set listings: total inputs that divide evenly per card
     const totalStrikeCents = toCents(strikePrice);
@@ -2364,12 +2369,25 @@ function RecordSaleModal({ onClose }: { onClose: () => void }) {
              the other AND every per-card final via the same multiplier
              so the row totals stay in sync with what the user typed. */
           (() => {
+            // Sticker is PER CARD ("Sticker price per card"), but
+            // final_price_input is the LINE TOTAL — it's what gets submitted
+            // as sale_price for the whole line, and the row label divides it
+            // by quantity to show a per-card figure. The multiplier mixed the
+            // two: it summed per-card stickers as if every line were a single
+            // card, then wrote that per-card result straight into the line
+            // total. A 6-card lot therefore counted once in the basis and was
+            // allocated a single card's share of the final total.
+            //
+            // Both sides now carry quantity: the basis is the cart's real
+            // sticker value, and each line's final is sticker x qty x
+            // multiplier. The sale total is unchanged — only its distribution
+            // across lines is corrected.
             const totalStickerCents = bulkCart.reduce(
-              (s, c) => s + Math.round(parseDollars(c.sticker_price_input) * 100), 0);
+              (s, c) => s + Math.round(parseDollars(c.sticker_price_input) * 100) * (c.quantity || 1), 0);
             const applyMultiplier = (multiplier: number) => setBulkCart(prev => prev.map(c => ({
               ...c,
               final_price_input: c.sticker_price_input
-                ? (parseDollars(c.sticker_price_input) * multiplier).toFixed(2)
+                ? (parseDollars(c.sticker_price_input) * (c.quantity || 1) * multiplier).toFixed(2)
                 : c.final_price_input,
             })));
             return (
@@ -2543,7 +2561,7 @@ function RecordSaleModal({ onClose }: { onClose: () => void }) {
             isEbaySet ? 'flex items-center justify-between'
             : isEbayCombined ? 'grid grid-cols-[1fr_6rem_6rem] items-center'
             : 'grid grid-cols-[1fr_6rem_6rem_4rem]')}>
-            <p className="text-xs font-semibold text-zinc-400">{n} card{n !== 1 ? 's' : ''}</p>
+            <p className="text-xs font-semibold text-zinc-400">{cardCount} card{cardCount !== 1 ? 's' : ''}</p>
             {isEbaySet ? (
               <p className="text-sm font-bold text-zinc-100 tabular-nums">
                 {strikePrice ? `$${strikePrice} total` : '—'}

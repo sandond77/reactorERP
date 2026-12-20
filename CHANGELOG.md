@@ -4,6 +4,15 @@
 
 ### Fixes
 
+**Bulk sale split ignored quantity, misallocating revenue across lines**
+- The sticker price is **per card**, but `final_price_input` is the **line total** — it's submitted as `sale_price` for the whole line, and the row label divides it by quantity. The Discount % / Final Total multiplier mixed the two: it summed per-card stickers as if every line were a single card, then wrote that per-card result straight into the line total. A multi-card lot counted once in the basis and received one card's share of the money.
+- A $30 sale of Yveltal (1 @ $10) plus a Legacy lot (6 @ $3) split **$23.08 / $6.92** against a $13 basis. It should split **$10.71 / $19.29** against the real $28. The sale total was right either way, which is why it looked harmless, but recorded per-card revenue was off by ~2x in both directions, corrupting per-card profit and cost-basis matching on those lines. The Discount % path was wrong for the same reason — 10% off computed a final total of $11.70 instead of $25.20.
+- Both the basis and each line's final now carry quantity.
+- **No recorded sale was affected.** The multiplier only rewrites a line total when a sticker price is set, and 24 of 25 multi-quantity card-show sale lines in prod have no sticker — those totals were typed by hand, so the buggy path never ran. The fix is preventive.
+
+**Bulk sale footer counted lines instead of cards**
+- A 6-card lot plus a single card read as "2 cards". The footer now sums quantity (7). Display only — the line-count variable still drives the eBay even-split math and is unchanged.
+
 **Part # generator could produce a set-less or empty part number**
 - Reported as "the generator worked but it didn't save the part number." `autoSku` assembled the SKU with `.filter(Boolean)`, so an empty set code wasn't an error — it was silently dropped. Typing a card number without picking a set code produced `PKMN-EN-524-1ED`, which *looks* valid but has no set segment. With the card also unnumbered it returned `''`, which saved as a **NULL** sku and left the Part # blank everywhere downstream.
 - A set code is now mandatory: the generator returns nothing without one, the Part # field explains why, and both the **Add Part** button and `handleSubmit` block the save. The `+ Add new game` handler was hand-rolling its own SKU with the same `.filter(Boolean)` and bypassing the guard entirely — it now routes through `autoSku`.
